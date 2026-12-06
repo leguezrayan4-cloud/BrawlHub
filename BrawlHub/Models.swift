@@ -13,9 +13,12 @@ struct Brawler: Decodable, Identifiable {
     let brawlerClass: Tag?
     let starPowers: [Ability]?
     let gadgets: [Ability]?
+    let hypercharges: [Ability]?
+    let skins: [Ability]?
+    let releaseDate: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, imageUrl, description, rarity, starPowers, gadgets
+        case id, name, imageUrl, description, rarity, starPowers, gadgets, hypercharges, skins, releaseDate
         case brawlerClass = "class"
     }
 

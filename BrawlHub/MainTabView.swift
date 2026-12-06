@@ -22,7 +22,7 @@ struct MainTabView: View {
                 .tag(3)
 
             ProfileHubView()
-                .tabItem { Label("Profil", systemImage: "person.crop.circle") }
+                .tabItem { Label("Réglages", systemImage: "gearshape.fill") }
                 .tag(4)
         }
         .onChange(of: selection) { _ in Haptics.selection() }

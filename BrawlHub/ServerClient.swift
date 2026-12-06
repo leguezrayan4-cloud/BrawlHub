@@ -45,6 +45,16 @@ struct ServerClient {
         return try JSONDecoder().decode(PlayerProfile.self, from: data)
     }
 
+    func battlelog(tag: String) async throws -> BattleLog {
+        let clean = tag
+            .uppercased()
+            .replacingOccurrences(of: "#", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        let req = try makeRequest("/player/\(clean)/battlelog", method: "GET")
+        let data = try await perform(req)
+        return try JSONDecoder().decode(BattleLog.self, from: data)
+    }
+
     private func makeRequest(_ path: String, method: String) throws -> URLRequest {
         let base = AppConfig.serverURL
         guard !base.contains("REMPLACE"), let url = URL(string: base + path) else {
@@ -76,4 +86,34 @@ struct ServerClient {
         }
         return data
     }
+}
+
+// Historique des 25 dernières parties (API Brawl Stars)
+struct BattleLog: Decodable {
+    let items: [BattleItem]
+}
+
+struct BattleItem: Decodable {
+    let battle: BattleInfo
+}
+
+struct BattleInfo: Decodable {
+    let mode: String?
+    let result: String?
+    let trophyChange: Int?
+    let teams: [[BattlePlayer]]?
+    let players: [BattlePlayer]?
+}
+
+struct BattlePlayer: Decodable {
+    let tag: String?
+    let name: String?
+    let brawler: BattleBrawler?
+}
+
+struct BattleBrawler: Decodable {
+    let id: Int?
+    let name: String?
+    let power: Int?
+    let trophies: Int?
 }
