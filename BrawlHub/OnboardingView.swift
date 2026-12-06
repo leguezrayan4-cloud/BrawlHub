@@ -5,108 +5,137 @@ struct OnboardingView: View {
     @State private var page = 0
     @State private var tagInput = ""
 
+    private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
+    private let lastPage = 5
+
     var body: some View {
-        ZStack {
-            Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea()
+        ZStack(alignment: .topTrailing) {
+            background.ignoresSafeArea()
+
             TabView(selection: $page) {
-                // Page 1
-                VStack(spacing: 24) {
-                    Image(systemName: "gamecontroller.fill")
-                        .font(.system(size: 72))
-                        .foregroundStyle(.yellow)
-                    Text("Bienvenue sur\nBrawlHub")
-                        .font(.system(size: 34, weight: .black))
-                        .multilineTextAlignment(.center)
-                    Text("Ton compagnon ultime pour\nBrawl Stars.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button { withAnimation { page = 1 } } label: {
-                        Text("Continuer")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.yellow)
-                            .foregroundStyle(.black)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                    }.padding(.horizontal, 40).padding(.top, 16)
-                }
-                .padding()
-                .tag(0)
+                introPage(
+                    icon: "gamecontroller.fill",
+                    title: "Bienvenue sur\nBrawlHub",
+                    text: "Ton compagnon pour Brawl Stars : stats, modes, cartes et mises à jour, au même endroit."
+                ).tag(0)
 
-                // Page 2
-                VStack(spacing: 24) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 72))
-                        .foregroundStyle(.yellow)
-                    Text("IA, Brawlers\n& Mises à jour")
-                        .font(.system(size: 34, weight: .black))
-                        .multilineTextAlignment(.center)
-                    Text("Consulte les stats de tous les brawlers, suis les mises à jour et pose tes questions à l'IA.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button { withAnimation { page = 2 } } label: {
-                        Text("Continuer")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.yellow)
-                            .foregroundStyle(.black)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                    }.padding(.horizontal, 40).padding(.top, 16)
-                }
-                .padding()
-                .tag(1)
+                introPage(
+                    icon: "square.grid.2x2.fill",
+                    title: "Tous les\nbrawlers",
+                    text: "Icônes officielles, Star Powers, Gadgets et Hypercharges. Touche un élément pour voir son détail."
+                ).tag(1)
 
-                // Page 3 — tag
-                VStack(spacing: 24) {
-                    Image(systemName: "person.crop.circle.badge.plus")
-                        .font(.system(size: 72))
-                        .foregroundStyle(.yellow)
-                    Text("Ton tag\nBrawl Stars")
-                        .font(.system(size: 34, weight: .black))
-                        .multilineTextAlignment(.center)
-                    Text("Lie ton compte pour accéder à tes stats personnelles.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    TextField("#XXXXXXXX", text: $tagInput)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding()
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .padding(.horizontal, 40)
-                    VStack(spacing: 12) {
-                        Button {
-                            Keychain.save(tagInput.uppercased().replacingOccurrences(of: "#", with: ""), key: "savedPlayerTag")
-                            Haptics.success()
-                            onboardingDone = true
-                        } label: {
-                            Text("C'est parti !")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(Color.yellow)
-                                .foregroundStyle(.black)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        }
-                        .disabled(tagInput.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .padding(.horizontal, 40)
+                introPage(
+                    icon: "person.crop.circle.fill",
+                    title: "Tes stats\nen direct",
+                    text: "Lie ton tag : trophées, records, brawler le plus haut, et tes dernières parties avec chaque brawler."
+                ).tag(2)
 
-                        Button { Haptics.impact(.soft); onboardingDone = true } label: {
-                            Text("Passer")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .padding()
-                .tag(2)
+                introPage(
+                    icon: "map.fill",
+                    title: "Modes\net cartes",
+                    text: "Déplie un mode pour voir ses cartes et leur image."
+                ).tag(3)
+
+                introPage(
+                    icon: "newspaper.fill",
+                    title: "Mises à jour\net IA",
+                    text: "Les notes officielles de Supercell, et l'IA pour poser tes questions sur les brawlers."
+                ).tag(4)
+
+                tagPage.tag(5)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .onChange(of: page) { _ in Haptics.selection() }
+
+            if page < lastPage {
+                Button("Passer") {
+                    Haptics.impact(.soft)
+                    onboardingDone = true
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding()
+            }
         }
+    }
+
+    private func introPage(icon: String, title: String, text: String) -> some View {
+        VStack(spacing: 28) {
+            Spacer()
+            Image(systemName: icon)
+                .font(.system(size: 72))
+                .foregroundStyle(.yellow)
+            Text(title)
+                .font(.system(size: 34, weight: .black))
+                .multilineTextAlignment(.center)
+            Text(text)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Spacer()
+            Button {
+                Haptics.impact(.medium)
+                withAnimation { page += 1 }
+            } label: {
+                Text("Suivant")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.yellow)
+                    .foregroundStyle(.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+            .padding(.horizontal, 40)
+            .padding(.bottom, 40)
+        }
+        .padding()
+    }
+
+    private var tagPage: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "person.crop.circle.badge.plus")
+                .font(.system(size: 72))
+                .foregroundStyle(.yellow)
+            Text("Ton tag\nBrawl Stars")
+                .font(.system(size: 34, weight: .black))
+                .multilineTextAlignment(.center)
+            Text("Lie ton compte pour voir tes stats. Tu peux le faire plus tard dans Réglages.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            TextField("#XXXXXXXX", text: $tagInput)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .padding()
+                .background(Color.white.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 40)
+            Spacer()
+            VStack(spacing: 12) {
+                Button {
+                    let clean = tagInput.uppercased().replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespaces)
+                    if !clean.isEmpty {
+                        Keychain.save(clean, key: "savedPlayerTag")
+                    }
+                    Haptics.success()
+                    onboardingDone = true
+                } label: {
+                    Text(tagInput.trimmingCharacters(in: .whitespaces).isEmpty ? "Commencer" : "C'est parti !")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.yellow)
+                        .foregroundStyle(.black)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+                .padding(.horizontal, 40)
+            }
+            .padding(.bottom, 40)
+        }
+        .padding()
     }
 }

@@ -29,21 +29,25 @@ struct UpdatesView: View {
                                 Text(update.title)
                                     .font(.headline)
                                 Spacer()
-                                Text("v\(update.version)")
-                                    .font(.caption.bold())
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color.yellow.opacity(0.2))
-                                    .foregroundStyle(.yellow)
-                                    .clipShape(Capsule())
+                                if !update.version.isEmpty {
+                                    Text("v\(update.version)")
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.yellow.opacity(0.2))
+                                        .foregroundStyle(.yellow)
+                                        .clipShape(Capsule())
+                                }
                             }
                             Text(update.date)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text(update.summary)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                            if !update.summary.isEmpty {
+                                Text(update.summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
                         }
                         .padding(.vertical, 4)
                     }
@@ -81,34 +85,53 @@ struct UpdateDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("v\(update.version)")
-                            .font(.headline.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.yellow.opacity(0.2))
-                            .foregroundStyle(.yellow)
-                            .clipShape(Capsule())
-                    }
-
-                    Text(update.summary)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Nouveautés")
-                            .font(.headline)
-                        ForEach(update.details, id: \.self) { line in
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(.yellow)
-                                Text(line)
-                                    .font(.subheadline)
-                            }
+                        if !update.version.isEmpty {
+                            Text("v\(update.version)")
+                                .font(.headline.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.yellow.opacity(0.2))
+                                .foregroundStyle(.yellow)
+                                .clipShape(Capsule())
                         }
                     }
-                    .padding()
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                    if !update.summary.isEmpty {
+                        Text(update.summary)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !update.details.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Nouveautés")
+                                .font(.headline)
+                            ForEach(update.details, id: \.self) { line in
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.yellow)
+                                    Text(line)
+                                        .font(.subheadline)
+                                }
+                            }
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    }
+
+                    if let urlString = update.url, let link = URL(string: urlString) {
+                        Link(destination: link) {
+                            Label("Lire les notes officielles", systemImage: "safari")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.yellow)
+                                .foregroundStyle(.black)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)

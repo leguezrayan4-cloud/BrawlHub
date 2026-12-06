@@ -90,7 +90,9 @@ struct MapThumb: View {
         AsyncImage(url: URL(string: urlString)) { phase in
             switch phase {
             case .success(let image):
-                image.resizable().scaledToFill()
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
             case .failure:
                 Color.white.opacity(0.06)
             default:
@@ -107,7 +109,8 @@ struct MapRow: View {
         HStack(spacing: 12) {
             if let url = map.imageUrl {
                 MapThumb(urlString: url)
-                    .frame(width: 72, height: 48)
+                    .frame(width: 96, height: 64)
+                    .background(Color.white.opacity(0.04))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             Text(map.name)
@@ -126,8 +129,7 @@ struct MapDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let url = map.imageUrl {
                     MapThumb(urlString: url)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 220)
+                        .frame(maxWidth: .infinity, minHeight: 120)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
                 VStack(alignment: .leading, spacing: 8) {

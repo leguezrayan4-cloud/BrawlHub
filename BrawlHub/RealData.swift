@@ -26,6 +26,7 @@ struct ServerUpdate: Decodable, Identifiable {
     let date: String
     let summary: String
     let details: [String]
+    let url: String?
     var id: String { version }
 }
 
