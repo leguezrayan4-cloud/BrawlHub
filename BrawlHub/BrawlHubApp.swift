@@ -8,13 +8,19 @@ struct BrawlHubApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if onboardingDone {
-                    MainTabView()
-                } else {
-                    OnboardingView()
+            ZStack {
+                Color(red: 0.07, green: 0.07, blue: 0.12)
+                    .ignoresSafeArea()
+
+                Group {
+                    if onboardingDone {
+                        MainTabView()
+                    } else {
+                        OnboardingView()
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .preferredColorScheme(colorScheme)
             .onChange(of: scenePhase) { phase in
                 if phase == .active && onboardingDone {
