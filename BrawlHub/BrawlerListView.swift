@@ -49,6 +49,8 @@ private let rarityOrder: [String: Int] = [
 ]
 
 struct BrawlerListView: View {
+    var onCompare: () -> Void = {}
+
     @StateObject private var store = BrawlerStore()
     @State private var search = ""
     @State private var sort: BrawlerSort = .name
@@ -125,7 +127,13 @@ struct BrawlerListView: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Chercher un brawler, gadget, star power…")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(action: onCompare) {
+                        Image(systemName: "arrow.left.arrow.right")
+                    }
+                    .accessibilityLabel("Comparer des brawlers")
+                    .accessibilityHint("Ouvre la comparaison de deux brawlers")
+
                     Menu {
                         Section("Trier par") {
                             Picker("Tri", selection: $sort) {

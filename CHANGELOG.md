@@ -26,7 +26,7 @@
 - Toujours présents (étoile sur les cartes + filtre « Favoris seulement »)
 
 ### 9 · Comparaison de deux brawlers
-- Nouvel onglet **Comparer** dans la barre du bas
+- Action **Comparer** dans la barre d'outils de l'écran Brawlers, ouverte dans une feuille dédiée
 - Sélection de deux brawlers, comparaison rareté / classe / star powers / gadgets / hypercharges / skins
 
 ### 10 · Widget iPhone
@@ -67,6 +67,11 @@
 - **Effet de frappe** : la réponse apparaît caractère par caractère (10 ms/car)
 - **Historique complet** : les 20 derniers tours sont envoyés à l'API (pas seulement le dernier message)
 - Bouton Stop annule le streaming en cours
+
+### 21 · Navigation et barre du bas
+- Les cinq onglets persistants sont **Brawlers**, **Modes**, **Mises à jour**, **IA** et **Réglages**
+- La barre du bas garde un fond visible pour éviter que les cartes défilantes passent visuellement dessous
+- **Comparer** reste accessible depuis Brawlers sans prendre une place permanente dans la navigation
 
 ## Fichiers modifiés ou créés
 | Fichier | Statut |

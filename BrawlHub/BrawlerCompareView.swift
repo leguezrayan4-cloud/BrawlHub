@@ -2,6 +2,8 @@ import SwiftUI
 
 // Comparaison côte à côte de deux brawlers (point 9)
 struct BrawlerCompareView: View {
+    @Environment(\.dismiss) private var dismiss
+
     @StateObject private var store = BrawlerStore()
     @State private var leftId: Int? = nil
     @State private var rightId: Int? = nil
@@ -47,6 +49,11 @@ struct BrawlerCompareView: View {
             }
             .navigationTitle("Comparer")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fermer") { dismiss() }
+                }
+            }
             .task { if store.brawlers.isEmpty { await store.load() } }
             .sheet(item: $showPickerFor) { side in
                 BrawlerPickerSheet(brawlers: store.brawlers, currentId: side == .left ? leftId : rightId) { chosen in
