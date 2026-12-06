@@ -57,7 +57,7 @@ struct UpdatesView: View {
                 }
             }
             .navigationTitle("Mises à jour")
-            .searchable(text: $search, prompt: "Chercher une mise à jour")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Chercher une mise à jour")
             .task { await store.load() }
             .refreshable { await store.load() }
         }

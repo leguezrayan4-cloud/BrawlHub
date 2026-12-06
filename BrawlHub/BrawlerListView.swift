@@ -35,7 +35,7 @@ struct BrawlerListView: View {
                 }
             }
             .navigationTitle("Brawlers")
-            .searchable(text: $search, prompt: "Chercher un brawler")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Chercher un brawler")
             .navigationDestination(for: Int.self) { id in
                 if let b = store.brawlers.first(where: { $0.id == id }) {
                     BrawlerDetailView(brawler: b)

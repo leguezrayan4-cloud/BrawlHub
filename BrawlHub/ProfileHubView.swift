@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProfileHubView: View {
-    @AppStorage("savedPlayerTag") var savedPlayerTag = ""
+    @State private var savedPlayerTag = Keychain.load(key: "savedPlayerTag") ?? ""
     @AppStorage("onboardingDone") var onboardingDone = true
     @AppStorage("hapticsEnabled") var hapticsEnabled = true
     @State private var showPlayer = false
@@ -94,6 +94,7 @@ struct ProfileHubView: View {
                 }
                 .scrollContentBackground(.hidden)
             }
+            .onAppear { savedPlayerTag = Keychain.load(key: "savedPlayerTag") ?? savedPlayerTag }
             .navigationTitle("Profil")
             .sheet(isPresented: $showPlayer) {
                 PlayerView(initialTag: savedPlayerTag)
@@ -107,7 +108,7 @@ struct ProfileHubView: View {
                     .autocorrectionDisabled()
                 Button("Enregistrer") {
                     Haptics.success()
-                    savedPlayerTag = tagInput.uppercased().replacingOccurrences(of: "#", with: "")
+                    savedPlayerTag = tagInput.uppercased().replacingOccurrences(of: "#", with: ""); Keychain.save(savedPlayerTag, key: "savedPlayerTag")
                 }
                 Button("Annuler", role: .cancel) {}
             } message: {

@@ -70,6 +70,7 @@ struct AIView: View {
     @StateObject private var store = ConversationStore()
     @State private var selectedConv: Conversation?
     @State private var showList = false
+    @State private var pendingDelete: Conversation?
 
     var body: some View {
         NavigationStack {
@@ -82,6 +83,19 @@ struct AIView: View {
                     conversationList
                 }
             }
+            .confirmationDialog(
+                "Supprimer cette conversation ?",
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Supprimer", role: .destructive) {
+                    if let conv = pendingDelete { store.delete(conv) }
+                    pendingDelete = nil
+                }
+                Button("Annuler", role: .cancel) { pendingDelete = nil }
+            } message: {
+                Text("Cette action est définitive.")
+            }
             .navigationTitle(selectedConv == nil ? "IA" : selectedConv!.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -92,12 +106,6 @@ struct AIView: View {
                             selectedConv = store.newConversation()
                         } label: {
                             Image(systemName: "square.and.pencil")
-                        }
-                    }
-                } else {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button { Haptics.tap(); selectedConv = nil } label: {
-                            Image(systemName: "chevron.left")
                         }
                     }
                 }
@@ -145,18 +153,10 @@ struct AIView: View {
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 Haptics.warning()
-                                store.delete(conv)
+                                pendingDelete = conv
                             } label: {
                                 Label("Supprimer", systemImage: "trash")
                             }
-                        }
-                        .swipeActions(edge: .leading) {
-                            Button {
-                                rename(conv)
-                            } label: {
-                                Label("Renommer", systemImage: "pencil")
-                            }
-                            .tint(.orange)
                         }
                     }
                 }
@@ -181,6 +181,7 @@ struct ChatView: View {
     @State private var errorText: String?
     @State private var sendTask: Task<Void, Never>?
     @State private var showRename = false
+    @State private var showDeleteConfirm = false
     @State private var newName = ""
     @FocusState private var inputFocused: Bool
 
@@ -248,8 +249,7 @@ struct ChatView: View {
                     }
                     Button(role: .destructive) {
                         Haptics.warning()
-                        store.delete(conversation)
-                        onBack()
+                        showDeleteConfirm = true
                     } label: {
                         Label("Supprimer", systemImage: "trash")
                     }
@@ -257,6 +257,15 @@ struct ChatView: View {
                     Image(systemName: "ellipsis.circle")
                 }
             }
+        }
+        .confirmationDialog("Supprimer cette conversation ?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("Supprimer", role: .destructive) {
+                store.delete(conversation)
+                onBack()
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Cette action est définitive.")
         }
         .alert("Renommer", isPresented: $showRename) {
             TextField("Nom de la conversation", text: $newName)

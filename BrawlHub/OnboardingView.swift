@@ -2,7 +2,6 @@ import SwiftUI
 
 struct OnboardingView: View {
     @AppStorage("onboardingDone") var onboardingDone = false
-    @AppStorage("savedPlayerTag") var savedPlayerTag = ""
     @State private var page = 0
     @State private var tagInput = ""
 
@@ -81,7 +80,7 @@ struct OnboardingView: View {
                         .padding(.horizontal, 40)
                     VStack(spacing: 12) {
                         Button {
-                            savedPlayerTag = tagInput.uppercased().replacingOccurrences(of: "#", with: "")
+                            Keychain.save(tagInput.uppercased().replacingOccurrences(of: "#", with: ""), key: "savedPlayerTag")
                             Haptics.success()
                             onboardingDone = true
                         } label: {
