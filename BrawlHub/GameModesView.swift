@@ -3,6 +3,7 @@ import SwiftUI
 struct GameModesView: View {
     @StateObject private var store = ModesStore()
     @State private var search = ""
+    @State private var expanded: Set<Int> = []
 
     private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
 
@@ -21,21 +22,36 @@ struct GameModesView: View {
                 }
                 ForEach(filtered) { mode in
                     Section {
-                        if let description = mode.description, !description.isEmpty {
-                            Text(description)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(store.maps(for: mode)) { map in
-                            NavigationLink(destination: MapDetailView(map: map, mode: mode)) {
-                                MapRow(map: map)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                toggle(mode.id)
                             }
+                        } label: {
+                            HStack {
+                                Text(mode.name)
+                                    .font(.headline)
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(isOpen(mode.id) ? 90 : 0))
+                            }
+                            .contentShape(Rectangle())
                         }
-                    } header: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "gamecontroller.fill")
-                                .foregroundStyle(.yellow)
-                            Text(mode.name)
+                        .buttonStyle(.plain)
+
+                        if isOpen(mode.id) {
+                            if let description = mode.description, !description.isEmpty {
+                                Text(description)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            ForEach(store.maps(for: mode)) { map in
+                                NavigationLink(destination: MapDetailView(map: map, mode: mode)) {
+                                    MapRow(map: map)
+                                }
+                            }
                         }
                     }
                 }
@@ -53,22 +69,32 @@ struct GameModesView: View {
             .refreshable { await store.load() }
         }
     }
+
+    private func isOpen(_ id: Int) -> Bool {
+        expanded.contains(id)
+    }
+
+    private func toggle(_ id: Int) {
+        if expanded.contains(id) {
+            expanded.remove(id)
+        } else {
+            expanded.insert(id)
+        }
+    }
 }
 
 struct MapThumb: View {
-    let urlString: String?
+    let urlString: String
 
     var body: some View {
-        AsyncImage(url: urlString.flatMap { URL(string: $0) }) { phase in
+        AsyncImage(url: URL(string: urlString)) { phase in
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFill()
+            case .failure:
+                Color.white.opacity(0.06)
             default:
-                Color.white.opacity(0.08)
-                    .overlay(
-                        Image(systemName: "map.fill")
-                            .foregroundStyle(.white.opacity(0.4))
-                    )
+                ProgressView().tint(.yellow)
             }
         }
     }
@@ -79,17 +105,15 @@ struct MapRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            MapThumb(urlString: map.imageUrl)
-                .frame(width: 72, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(map.name)
-                    .font(.subheadline.bold())
-                Text(map.gameMode ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if let url = map.imageUrl {
+                MapThumb(urlString: url)
+                    .frame(width: 72, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
+            Text(map.name)
+                .font(.subheadline.bold())
         }
+        .padding(.vertical, 2)
     }
 }
 
@@ -98,32 +122,25 @@ struct MapDetailView: View {
     let mode: ServerMode
 
     var body: some View {
-        ZStack {
-            Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea()
-            VStack(spacing: 24) {
-                MapThumb(urlString: map.imageUrl)
-                    .frame(height: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .padding(.horizontal)
-
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let url = map.imageUrl {
+                    MapThumb(urlString: url)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                }
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "gamecontroller.fill")
-                            .foregroundStyle(.yellow)
-                        Text(mode.name)
-                            .font(.headline)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(mode.name)
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
                     Text(map.name)
                         .font(.title2.bold())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-
-                Spacer()
             }
-            .padding(.top)
+            .padding()
         }
+        .background(Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea())
         .navigationTitle(map.name)
         .navigationBarTitleDisplayMode(.inline)
     }

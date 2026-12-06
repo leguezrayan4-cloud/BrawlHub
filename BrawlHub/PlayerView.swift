@@ -95,6 +95,7 @@ struct PlayerView: View {
                         header(profile)
                         levelCard(profile)
                         statsGrid(profile)
+                        highestCard(profile)
                         brawlersCard(profile)
                     }
                 }
@@ -216,29 +217,65 @@ struct PlayerView: View {
         .background(cardBackground)
     }
 
+    // Brawler le plus haut : carte cliquable vers sa fiche
+    private func highestCard(_ p: PlayerProfile) -> some View {
+        Group {
+            if let best = p.sortedBrawlers.first {
+                NavigationLink(destination: BrawlerLookupView(brawlerId: best.id)) {
+                    HStack(spacing: 14) {
+                        BrawlerImage(urlString: brawlerIconURL(best.id))
+                            .frame(width: 64, height: 64)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Ton brawler le plus haut")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(best.name.capitalized)
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                            Text("🏆 \(best.trophies ?? 0) · P\(best.power ?? 0)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(cardBackground)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     private func brawlersCard(_ p: PlayerProfile) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Tous les brawlers (\(p.brawlerList.count))")
                 .font(.headline)
             ForEach(p.sortedBrawlers) { b in
-                HStack(spacing: 10) {
-                    Text("P\(b.power ?? 0)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.yellow.opacity((b.power ?? 0) == 11 ? 0.35 : 0.15))
-                        .clipShape(Capsule())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(b.name.capitalized)
-                            .font(.subheadline.bold())
-                        Text("Record \(b.highestTrophies ?? 0) · Rang \(b.rank ?? 0)")
+                NavigationLink(destination: BrawlerLookupView(brawlerId: b.id)) {
+                    HStack(spacing: 12) {
+                        BrawlerImage(urlString: brawlerIconURL(b.id))
+                            .frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(b.name.capitalized)
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                            Text("P\(b.power ?? 0) · Record \(b.highestTrophies ?? 0)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("🏆 \(b.trophies ?? 0)")
+                            .font(.subheadline)
+                        Image(systemName: "chevron.right")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Text("🏆 \(b.trophies ?? 0)")
-                        .font(.subheadline)
+                    .padding(.vertical, 4)
                 }
+                .buttonStyle(.plain)
                 Divider()
             }
         }

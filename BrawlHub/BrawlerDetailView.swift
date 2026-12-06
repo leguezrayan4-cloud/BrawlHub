@@ -1,9 +1,59 @@
 import SwiftUI
 
+// Icône officielle d'un brawler (CDN Brawlify), à partir de son identifiant
+func brawlerIconURL(_ id: Int) -> String {
+    "https://cdn.brawlify.com/brawlers/borderless/\(id).png"
+}
+
 struct RecentStats {
     let games: Int
     let wins: Int
     let trophyChange: Int
+}
+
+// Ouvre la fiche d'un brawler à partir de son identifiant (utilisé depuis le profil)
+struct BrawlerLookupView: View {
+    let brawlerId: Int
+
+    @State private var brawler: Brawler?
+    @State private var errorText: String?
+
+    var body: some View {
+        Group {
+            if let brawler {
+                BrawlerDetailView(brawler: brawler)
+            } else if let errorText {
+                VStack(spacing: 12) {
+                    Text(errorText)
+                        .multilineTextAlignment(.center)
+                    Button("Réessayer") {
+                        Task { await load() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.yellow)
+                }
+                .padding()
+            } else {
+                ProgressView().tint(.yellow)
+            }
+        }
+        .background(Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea())
+        .task { await load() }
+    }
+
+    private func load() async {
+        errorText = nil
+        do {
+            let res = try await RealDataAPI.fetch("/brawlers", type: ListResponse<Brawler>.self)
+            if let found = res.list.first(where: { $0.id == brawlerId }) {
+                brawler = found
+            } else {
+                errorText = "Ce brawler n'est pas dans la liste."
+            }
+        } catch {
+            errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
 }
 
 struct BrawlerDetailView: View {
@@ -73,10 +123,9 @@ struct BrawlerDetailView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            infoRow("Date de sortie", brawler.releaseDate ?? "Non renseignée")
-            infoRow("Skins", "\((brawler.skins ?? []).count)")
-            infoRow("Star Powers", "\((brawler.starPowers ?? []).count)")
-            infoRow("Gadgets", "\((brawler.gadgets ?? []).count)")
+            if let date = brawler.releaseDate, !date.isEmpty {
+                infoRow("Date de sortie", date)
+            }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,45 +182,49 @@ struct BrawlerDetailView: View {
         .background(cardBackground)
     }
 
+    // Une ligne par Star Power / Gadget / Hypercharge : tap = fiche détaillée
+    @ViewBuilder
     private func abilitiesCard(title: String, items: [Brawler.Ability]) -> some View {
-        Group {
-            if !items.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(title)
-                        .font(.headline)
-                    ForEach(items) { item in
-                        HStack(alignment: .top, spacing: 12) {
-                            BrawlerImage(urlString: item.imageUrl)
-                                .frame(width: 44, height: 44)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.name)
-                                    .font(.subheadline.bold())
-                                if let description = item.description, !description.isEmpty {
-                                    Text(description)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                    .padding(.bottom, 8)
+                ForEach(items) { item in
+                    NavigationLink(destination: AbilityDetailView(ability: item, kind: title, brawlerName: brawler.displayName)) {
+                        HStack(spacing: 12) {
+                            if let url = item.imageUrl {
+                                BrawlerImage(urlString: url)
+                                    .frame(width: 44, height: 44)
                             }
+                            Text(item.name)
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
                         }
+                        .padding(.vertical, 8)
                     }
+                    .buttonStyle(.plain)
+                    Divider()
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(cardBackground)
             }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(cardBackground)
         }
     }
 
+    // Affiché seulement si la source fournit des skins
+    @ViewBuilder
     private var skinsCard: some View {
         let skins = brawler.skins ?? []
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Skins (\(skins.count))")
-                .font(.headline)
-            if skins.isEmpty {
-                Text("Aucun skin renseigné par la source de données.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
+        if !skins.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Skins (\(skins.count))")
+                    .font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
                     ForEach(skins) { skin in
                         Button {
@@ -179,8 +232,10 @@ struct BrawlerDetailView: View {
                             selectedSkin = skin
                         } label: {
                             VStack(spacing: 6) {
-                                BrawlerImage(urlString: skin.imageUrl)
-                                    .frame(height: 80)
+                                if let url = skin.imageUrl {
+                                    BrawlerImage(urlString: url)
+                                        .frame(height: 80)
+                                }
                                 Text(skin.name)
                                     .font(.caption.bold())
                                     .lineLimit(2)
@@ -194,10 +249,10 @@ struct BrawlerDetailView: View {
                     }
                 }
             }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(cardBackground)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground)
     }
 
     // MARK: - Helpers
@@ -276,13 +331,50 @@ struct BrawlerDetailView: View {
     }
 }
 
+// Fiche d'un Star Power, d'un Gadget ou d'une Hypercharge
+struct AbilityDetailView: View {
+    let ability: Brawler.Ability
+    let kind: String
+    let brawlerName: String
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if let url = ability.imageUrl {
+                    BrawlerImage(urlString: url)
+                        .frame(height: 180)
+                }
+                Text(ability.name)
+                    .font(.title.bold())
+                    .multilineTextAlignment(.center)
+                Text("\(kind) · \(brawlerName)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let description = ability.description, !description.isEmpty {
+                    Text(description)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
+                }
+            }
+            .padding()
+        }
+        .background(Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea())
+        .navigationTitle(kind)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct SkinSheet: View {
     let skin: Brawler.Ability
 
     var body: some View {
         VStack(spacing: 16) {
-            BrawlerImage(urlString: skin.imageUrl)
-                .frame(height: 240)
+            if let url = skin.imageUrl {
+                BrawlerImage(urlString: url)
+                    .frame(height: 240)
+            }
             Text(skin.name)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
