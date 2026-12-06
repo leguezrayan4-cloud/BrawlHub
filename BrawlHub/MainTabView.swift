@@ -17,17 +17,13 @@ struct MainTabView: View {
                 .tabItem { Label("Mises à jour", systemImage: "newspaper") }
                 .tag(2)
 
-            BrawlerCompareView()
-                .tabItem { Label("Comparer", systemImage: "arrow.left.arrow.right.square") }
-                .tag(3)
-
             AIView()
                 .tabItem { Label("IA", systemImage: "sparkles") }
-                .tag(4)
+                .tag(3)
 
             ProfileHubView()
                 .tabItem { Label("Réglages", systemImage: "gearshape.fill") }
-                .tag(5)
+                .tag(4)
         }
         .onChange(of: selection) { _ in Haptics.selection() }
     }

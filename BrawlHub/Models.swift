@@ -59,6 +59,7 @@ final class BrawlerStore: ObservableObject {
     @Published var error: String?
 
     func load() async {
+        guard !loading else { return }
         loading = true
         error = nil
         do {

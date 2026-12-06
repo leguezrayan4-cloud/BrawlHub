@@ -67,6 +67,7 @@ struct GameModesView: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Chercher un mode")
             .task { await store.load() }
             .refreshable { await store.load() }
+            // Note : store.load() est déjà protégé par guard !loading
         }
     }
 

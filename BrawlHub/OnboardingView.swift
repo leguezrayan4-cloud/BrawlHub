@@ -3,7 +3,10 @@ import SwiftUI
 struct OnboardingView: View {
     @AppStorage("onboardingDone") var onboardingDone = false
     @State private var page = 0
+    // Verrou : empêche les taps multiples pendant la transition
+    @State private var isAnimating = false
     @State private var tagInput = ""
+    @FocusState private var tagFocused: Bool
 
     private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
     private let lastPage = 5
@@ -46,17 +49,46 @@ struct OnboardingView: View {
                 tagPage.tag(5)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
-            .onChange(of: page) { _ in Haptics.selection() }
+            // Désactive le swipe manuel pour éviter les conflits avec l'animation
+            .disabled(isAnimating)
+            .onChange(of: page) { newPage in
+                Haptics.selection()
+                // Ferme le clavier dès qu'on quitte la page du tag
+                if newPage != lastPage {
+                    tagFocused = false
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder),
+                        to: nil, from: nil, for: nil
+                    )
+                }
+            }
 
             if page < lastPage {
                 Button("Passer") {
                     Haptics.impact(.soft)
+                    tagFocused = false
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder),
+                        to: nil, from: nil, for: nil
+                    )
                     onboardingDone = true
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding()
             }
+        }
+    }
+
+    private func advance() {
+        guard !isAnimating else { return }
+        isAnimating = true
+        withAnimation(.easeInOut(duration: 0.35)) {
+            page += 1
+        }
+        // Déverrouille après la durée de l'animation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            isAnimating = false
         }
     }
 
@@ -77,7 +109,7 @@ struct OnboardingView: View {
             Spacer()
             Button {
                 Haptics.impact(.medium)
-                withAnimation { page += 1 }
+                advance()
             } label: {
                 Text("Suivant")
                     .font(.headline)
@@ -89,6 +121,8 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 40)
             .padding(.bottom, 40)
+            // Désactive visuellement le bouton pendant l'animation
+            .disabled(isAnimating)
         }
         .padding()
     }
@@ -110,6 +144,7 @@ struct OnboardingView: View {
             TextField("#XXXXXXXX", text: $tagInput)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
+                .focused($tagFocused)
                 .padding()
                 .background(Color.white.opacity(0.08))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -117,6 +152,12 @@ struct OnboardingView: View {
             Spacer()
             VStack(spacing: 12) {
                 Button {
+                    // Ferme le clavier avant de continuer
+                    tagFocused = false
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder),
+                        to: nil, from: nil, for: nil
+                    )
                     let clean = tagInput.uppercased().replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespaces)
                     if !clean.isEmpty {
                         Keychain.save(clean, key: "savedPlayerTag")

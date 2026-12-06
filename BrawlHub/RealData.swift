@@ -102,6 +102,7 @@ final class ModesStore: ObservableObject {
     }
 
     func load() async {
+        guard !loading else { return }
         loading = true
         error = nil
         do {
@@ -121,10 +122,14 @@ final class UpdatesStore: ObservableObject {
     @Published var error: String?
 
     func load() async {
+        guard !loading else { return }
         loading = true
         error = nil
         do {
-            updates = try await RealDataAPI.fetch("/updates", type: ListResponse<ServerUpdate>.self).list
+            let raw = try await RealDataAPI.fetch("/updates", type: ListResponse<ServerUpdate>.self).list
+            // Dédupliquer par identifiant pour éviter les doublons en cas de rechargement
+            var seen = Set<String>()
+            updates = raw.filter { seen.insert($0.id).inserted }
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
