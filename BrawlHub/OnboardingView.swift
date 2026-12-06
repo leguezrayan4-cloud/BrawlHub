@@ -49,7 +49,7 @@ struct OnboardingView: View {
                 tagPage.tag(5)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
-            // Désactive le swipe manuel pour éviter les conflits avec l'animation
+            // Désactive le swipe manuel pendant l'animation
             .disabled(isAnimating)
             .onChange(of: page) { newPage in
                 Haptics.selection()
@@ -121,7 +121,6 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 40)
             .padding(.bottom, 40)
-            // Désactive visuellement le bouton pendant l'animation
             .disabled(isAnimating)
         }
         .padding()
