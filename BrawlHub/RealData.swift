@@ -27,7 +27,7 @@ struct ServerUpdate: Decodable, Identifiable {
     let summary: String
     let details: [String]
     let url: String?
-    var id: String { version }
+    var id: String { url ?? title }
 }
 
 enum RealDataError: LocalizedError {
@@ -41,9 +41,27 @@ enum RealDataError: LocalizedError {
     }
 }
 
-// Appels vers le serveur, avec des messages d'erreur précis
+// Appels vers le serveur. Si le réseau manque, on utilise le cache disque.
 enum RealDataAPI {
     static func fetch<T: Decodable>(_ path: String, type: T.Type) async throws -> T {
+        do {
+            let data = try await download(path)
+            let value = try JSONDecoder().decode(T.self, from: data)
+            CacheManager.save(data, for: path)
+            return value
+        } catch {
+            if let cached = CacheManager.load(path),
+               let value = try? JSONDecoder().decode(T.self, from: cached) {
+                return value
+            }
+            if let known = error as? RealDataError {
+                throw known
+            }
+            throw RealDataError.message(error.localizedDescription)
+        }
+    }
+
+    private static func download(_ path: String) async throws -> Data {
         guard let url = URL(string: AppConfig.serverURL + path) else {
             throw RealDataError.message("Adresse du serveur invalide : \(AppConfig.serverURL)")
         }
@@ -66,12 +84,7 @@ enum RealDataAPI {
             let detail = json?["detail"] as? String
             throw RealDataError.message(detail ?? "Le serveur a répondu \(status) sur \(path)")
         }
-
-        do {
-            return try JSONDecoder().decode(T.self, from: data)
-        } catch {
-            throw RealDataError.message("Réponse inattendue sur \(path) : \(error.localizedDescription)")
-        }
+        return data
     }
 }
 
