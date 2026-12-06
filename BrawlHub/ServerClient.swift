@@ -55,6 +55,30 @@ struct ServerClient {
         return try JSONDecoder().decode(BattleLog.self, from: data)
     }
 
+    struct PlayerState: Decodable {
+        let version: Int
+        let changed: Bool
+    }
+
+    // Vérification légère : « le profil a-t-il changé depuis la version que j'ai ? »
+    func playerState(tag: String, since: Int) async throws -> PlayerState {
+        let req = try makeRequest("/player/\(cleanTag(tag))/state?since=\(since)", method: "GET")
+        let data = try await perform(req)
+        return try JSONDecoder().decode(PlayerState.self, from: data)
+    }
+
+    func rawPlayer(tag: String) async throws -> Data {
+        try await perform(try makeRequest("/player/\(cleanTag(tag))", method: "GET"))
+    }
+
+    func rawBattlelog(tag: String) async throws -> Data {
+        try await perform(try makeRequest("/player/\(cleanTag(tag))/battlelog", method: "GET"))
+    }
+
+    private func cleanTag(_ tag: String) -> String {
+        tag.uppercased().replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
     private func makeRequest(_ path: String, method: String) throws -> URLRequest {
         let base = AppConfig.serverURL
         guard !base.contains("REMPLACE"), let url = URL(string: base + path) else {

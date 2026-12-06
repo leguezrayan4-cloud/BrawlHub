@@ -293,7 +293,7 @@ struct PlayerView: View {
         profile = nil
         Task {
             do {
-                profile = try await client.player(tag: clean)
+                profile = try await PlayerRepository.shared.load(tag: clean).profile
                 Haptics.success()
             } catch {
                 Haptics.error()

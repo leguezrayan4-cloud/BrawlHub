@@ -5,6 +5,15 @@ func brawlerIconURL(_ id: Int) -> String {
     "https://cdn.brawlify.com/brawlers/borderless/\(id).png"
 }
 
+// Référence légère vers un Star Power, un Gadget ou une Hypercharge (navigation par valeur, plus fiable)
+struct AbilityRef: Hashable {
+    let name: String
+    let description: String?
+    let imageUrl: String?
+    let kind: String
+    let brawlerName: String
+}
+
 struct RecentStats {
     let games: Int
     let wins: Int
@@ -94,6 +103,9 @@ struct BrawlerDetailView: View {
         .sheet(item: $selectedSkin) { skin in
             SkinSheet(skin: skin)
         }
+        .navigationDestination(for: AbilityRef.self) { ref in
+            AbilityDetailView(ref: ref)
+        }
     }
 
     // MARK: - Sections
@@ -182,7 +194,8 @@ struct BrawlerDetailView: View {
         .background(cardBackground)
     }
 
-    // Une ligne par Star Power / Gadget / Hypercharge : tap = fiche détaillée
+    // Une ligne par Star Power / Gadget / Hypercharge.
+    // Cliquable seulement s'il y a quelque chose à montrer (description ou image).
     @ViewBuilder
     private func abilitiesCard(title: String, items: [Brawler.Ability]) -> some View {
         if !items.isEmpty {
@@ -191,23 +204,7 @@ struct BrawlerDetailView: View {
                     .font(.headline)
                     .padding(.bottom, 8)
                 ForEach(items) { item in
-                    NavigationLink(destination: AbilityDetailView(ability: item, kind: title, brawlerName: brawler.displayName)) {
-                        HStack(spacing: 12) {
-                            if let url = item.imageUrl {
-                                BrawlerImage(urlString: url)
-                                    .frame(width: 44, height: 44)
-                            }
-                            Text(item.name)
-                                .font(.subheadline.bold())
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
+                    abilityRow(item, kind: title)
                     Divider()
                 }
             }
@@ -215,6 +212,38 @@ struct BrawlerDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(cardBackground)
         }
+    }
+
+    @ViewBuilder
+    private func abilityRow(_ item: Brawler.Ability, kind: String) -> some View {
+        let hasDetail = (item.description?.isEmpty == false) || item.imageUrl != nil
+        HStack(spacing: 12) {
+            if let url = item.imageUrl {
+                BrawlerImage(urlString: url)
+                    .frame(width: 44, height: 44)
+            }
+            Text(item.name)
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+            Spacer()
+            if hasDetail {
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .modifier(OptionalLink(
+            enabled: hasDetail,
+            value: AbilityRef(
+                name: item.name,
+                description: item.description,
+                imageUrl: item.imageUrl,
+                kind: kind,
+                brawlerName: brawler.displayName
+            )
+        ))
     }
 
     // Affiché seulement si la source fournit des skins
@@ -303,8 +332,9 @@ struct BrawlerDetailView: View {
         loading = true
         statsError = nil
         do {
-            profile = try await client.player(tag: tag)
-            let log = try await client.battlelog(tag: tag)
+            let snap = try await PlayerRepository.shared.load(tag: tag)
+            profile = snap.profile
+            let log = snap.battles
             recent = computeRecent(log, cleanTag: tag.uppercased().replacingOccurrences(of: "#", with: ""))
         } catch {
             statsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -333,24 +363,22 @@ struct BrawlerDetailView: View {
 
 // Fiche d'un Star Power, d'un Gadget ou d'une Hypercharge
 struct AbilityDetailView: View {
-    let ability: Brawler.Ability
-    let kind: String
-    let brawlerName: String
+    let ref: AbilityRef
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                if let url = ability.imageUrl {
+                if let url = ref.imageUrl {
                     BrawlerImage(urlString: url)
                         .frame(height: 180)
                 }
-                Text(ability.name)
+                Text(ref.name)
                     .font(.title.bold())
                     .multilineTextAlignment(.center)
-                Text("\(kind) · \(brawlerName)")
+                Text("\(ref.kind) · \(ref.brawlerName)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if let description = ability.description, !description.isEmpty {
+                if let description = ref.description, !description.isEmpty {
                     Text(description)
                         .font(.body)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -361,8 +389,25 @@ struct AbilityDetailView: View {
             .padding()
         }
         .background(Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea())
-        .navigationTitle(kind)
+        .navigationTitle(ref.kind)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// Lien seulement si la ligne a un contenu à montrer
+struct OptionalLink<V: Hashable>: ViewModifier {
+    let enabled: Bool
+    let value: V
+
+    func body(content: Content) -> some View {
+        if enabled {
+            NavigationLink(value: value) {
+                content
+            }
+            .buttonStyle(.plain)
+        } else {
+            content
+        }
     }
 }
 
