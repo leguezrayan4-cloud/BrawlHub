@@ -48,6 +48,7 @@ extension Color {
     }
 }
 
+// Les brawlers passent maintenant par le serveur (même chemin que les autres données)
 @MainActor
 final class BrawlerStore: ObservableObject {
     @Published var brawlers: [Brawler] = []
@@ -58,12 +59,10 @@ final class BrawlerStore: ObservableObject {
         loading = true
         error = nil
         do {
-            let url = URL(string: "https://api.brawlify.com/v1/brawlers")!
-            let (data, _) = try await URLSession.shared.data(from: url)
-            let res = try JSONDecoder().decode(BrawlersResponse.self, from: data)
+            let res = try await RealDataAPI.fetch("/brawlers", type: ListResponse<Brawler>.self)
             brawlers = res.list.sorted { $0.name < $1.name }
         } catch {
-            self.error = "Impossible de charger les brawlers. Vérifie ta connexion."
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
         loading = false
     }

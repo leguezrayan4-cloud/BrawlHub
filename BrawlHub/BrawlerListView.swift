@@ -29,7 +29,6 @@ struct BrawlerListView: View {
                             ForEach(filtered) { b in
                                 NavigationLink(value: b.id) { BrawlerCard(brawler: b) }
                                     .buttonStyle(.plain)
-                                    .hapticTap()
                             }
                         }.padding()
                     }

@@ -6,19 +6,63 @@ struct PlayerProfile: Decodable {
     let trophies: Int
     let highestTrophies: Int?
     let expLevel: Int?
+    let expPoints: Int?
+    let soloVictories: Int?
+    let duoVictories: Int?
+    let threeVsThreeVictories: Int?
+    let bestRoboRumbleTime: Int?
+    let bestTimeAsBigBrawler: Int?
     let club: Club?
     let brawlers: [OwnedBrawler]?
 
+    enum CodingKeys: String, CodingKey {
+        case tag, name, trophies, highestTrophies, expLevel, expPoints
+        case soloVictories, duoVictories
+        case threeVsThreeVictories = "3vs3Victories"
+        case bestRoboRumbleTime, bestTimeAsBigBrawler, club, brawlers
+    }
+
     struct Club: Decodable {
         let name: String?
+        let tag: String?
     }
 
     struct OwnedBrawler: Decodable, Identifiable {
         let id: Int
         let name: String
         let power: Int?
+        let rank: Int?
         let trophies: Int?
+        let highestTrophies: Int?
     }
+}
+
+extension PlayerProfile {
+    var displayTag: String { tag.hasPrefix("#") ? tag : "#" + tag }
+
+    // Indicateur BrawlHub (pas une note officielle) : niveau ÷ 100, plafonné à 10
+    var levelScore: Double { min(10, Double(expLevel ?? 0) / 100) }
+
+    var brawlerList: [PlayerProfile.OwnedBrawler] { brawlers ?? [] }
+
+    var maxedCount: Int { brawlerList.filter { ($0.power ?? 0) == 11 }.count }
+
+    var totalBrawlerTrophies: Int { brawlerList.reduce(0) { $0 + ($1.trophies ?? 0) } }
+
+    var averagePower: Double {
+        guard !brawlerList.isEmpty else { return 0 }
+        let total = brawlerList.reduce(0) { $0 + ($1.power ?? 0) }
+        return Double(total) / Double(brawlerList.count)
+    }
+
+    var sortedBrawlers: [PlayerProfile.OwnedBrawler] {
+        brawlerList.sorted { ($0.trophies ?? 0) > ($1.trophies ?? 0) }
+    }
+}
+
+func formatSeconds(_ value: Int?) -> String {
+    guard let value = value else { return "—" }
+    return "\(value) s"
 }
 
 struct PlayerView: View {
@@ -31,27 +75,13 @@ struct PlayerView: View {
     @FocusState private var fieldFocused: Bool
 
     private let client = ServerClient()
+    private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    HStack(spacing: 10) {
-                        TextField("#TAG du joueur", text: $tag)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .submitLabel(.search)
-                            .focused($fieldFocused)
-                            .onSubmit { search() }
-                            .padding(12)
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                        Button("Chercher") { Haptics.impact(.medium); search() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.yellow)
-                            .disabled(tag.trimmingCharacters(in: .whitespaces).isEmpty || loading)
-                    }
+                    searchRow
 
                     if loading {
                         ProgressView().tint(.yellow)
@@ -62,12 +92,16 @@ struct PlayerView: View {
                             .font(.footnote)
                     }
                     if let profile {
-                        card(profile)
+                        header(profile)
+                        levelCard(profile)
+                        statsGrid(profile)
+                        brawlersCard(profile)
                     }
                 }
                 .padding()
             }
             .scrollDismissesKeyboard(.interactively)
+            .background(background.ignoresSafeArea())
             .navigationTitle("Joueur")
             .dismissKeyboardOnTap()
             .onAppear {
@@ -79,50 +113,138 @@ struct PlayerView: View {
         }
     }
 
-    private func card(_ p: PlayerProfile) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var searchRow: some View {
+        HStack(spacing: 10) {
+            TextField("#TAG du joueur", text: $tag)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($fieldFocused)
+                .onSubmit { search() }
+                .padding(12)
+                .background(Color.white.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            Button("Chercher") {
+                Haptics.impact(.medium)
+                search()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.yellow)
+            .disabled(tag.trimmingCharacters(in: .whitespaces).isEmpty || loading)
+        }
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06))
+    }
+
+    private func header(_ p: PlayerProfile) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(p.name)
-                .font(.title2.bold())
-            Text(p.tag.hasPrefix("#") ? p.tag : "#" + p.tag)
+                .font(.title.bold())
+            Text(p.displayTag)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-
-            HStack(spacing: 16) {
-                stat("Trophées", "\(p.trophies)")
-                if let best = p.highestTrophies { stat("Record", "\(best)") }
-                if let level = p.expLevel { stat("Niveau", "\(level)") }
-            }
-
             if let club = p.club?.name, !club.isEmpty {
-                Text("Club : \(club)")
+                Label(club, systemImage: "person.3.fill")
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(cardBackground)
+    }
 
-            if let brawlers = p.brawlers, !brawlers.isEmpty {
-                Text("Brawlers")
-                    .font(.headline)
-                ForEach(brawlers.sorted { ($0.trophies ?? 0) > ($1.trophies ?? 0) }.prefix(10)) { b in
-                    HStack {
-                        Text(b.name.capitalized)
-                        Spacer()
-                        Text("🏆 \(b.trophies ?? 0)")
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.subheadline)
-                }
+    private func levelCard(_ p: PlayerProfile) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Niveau")
+                .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(p.expLevel ?? 0)")
+                    .font(.largeTitle.bold())
+                Spacer()
+                Text(String(format: "%.1f / 10", p.levelScore))
+                    .font(.title3.bold())
+                    .foregroundStyle(.yellow)
+            }
+            ProgressView(value: p.levelScore, total: 10)
+                .tint(.yellow)
+            Text("Note BrawlHub : niveau ÷ 100, plafonné à 10. Indicateur maison, pas une note officielle.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            if let xp = p.expPoints {
+                Text("XP : \(xp)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .background(cardBackground)
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value).font(.headline)
-            Text(label).font(.caption).foregroundStyle(.secondary)
+    private func statsGrid(_ p: PlayerProfile) -> some View {
+        let columns = [GridItem(.flexible()), GridItem(.flexible())]
+        return LazyVGrid(columns: columns, spacing: 12) {
+            tile("Trophées", "\(p.trophies)")
+            tile("Record", "\(p.highestTrophies ?? 0)")
+            tile("Victoires 3v3", "\(p.threeVsThreeVictories ?? 0)")
+            tile("Victoires solo", "\(p.soloVictories ?? 0)")
+            tile("Victoires duo", "\(p.duoVictories ?? 0)")
+            tile("Brawlers débloqués", "\(p.brawlerList.count)")
+            tile("Brawlers au max (P11)", "\(p.maxedCount)")
+            tile("Puissance moyenne", String(format: "%.1f", p.averagePower))
+            tile("Trophées brawlers", "\(p.totalBrawlerTrophies)")
+            tile("Robo Rumble (meilleur)", formatSeconds(p.bestRoboRumbleTime))
+            tile("Big Brawler (meilleur)", formatSeconds(p.bestTimeAsBigBrawler))
         }
+    }
+
+    private func tile(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.title3.bold())
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding()
+        .background(cardBackground)
+    }
+
+    private func brawlersCard(_ p: PlayerProfile) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tous les brawlers (\(p.brawlerList.count))")
+                .font(.headline)
+            ForEach(p.sortedBrawlers) { b in
+                HStack(spacing: 10) {
+                    Text("P\(b.power ?? 0)")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.yellow.opacity((b.power ?? 0) == 11 ? 0.35 : 0.15))
+                        .clipShape(Capsule())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(b.name.capitalized)
+                            .font(.subheadline.bold())
+                        Text("Record \(b.highestTrophies ?? 0) · Rang \(b.rank ?? 0)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("🏆 \(b.trophies ?? 0)")
+                        .font(.subheadline)
+                }
+                Divider()
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardBackground)
     }
 
     private func search() {

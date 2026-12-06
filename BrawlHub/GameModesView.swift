@@ -4,6 +4,8 @@ struct GameModesView: View {
     @StateObject private var store = ModesStore()
     @State private var search = ""
 
+    private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
+
     var filtered: [ServerMode] {
         search.isEmpty ? store.modes
             : store.modes.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -11,41 +13,38 @@ struct GameModesView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea()
-                List {
-                    if let error = store.error {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
-                    ForEach(filtered) { mode in
-                        Section {
-                            if let description = mode.description, !description.isEmpty {
-                                Text(description)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+            List {
+                if let error = store.error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+                ForEach(filtered) { mode in
+                    Section {
+                        if let description = mode.description, !description.isEmpty {
+                            Text(description)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(store.maps(for: mode)) { map in
+                            NavigationLink(destination: MapDetailView(map: map, mode: mode)) {
+                                MapRow(map: map)
                             }
-                            ForEach(store.maps(for: mode)) { map in
-                                NavigationLink(destination: MapDetailView(map: map, mode: mode)) {
-                                    MapRow(map: map)
-                                }
-                                .hapticTap()
-                            }
-                        } header: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "gamecontroller.fill")
-                                    .foregroundStyle(.yellow)
-                                Text(mode.name)
-                            }
+                        }
+                    } header: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "gamecontroller.fill")
+                                .foregroundStyle(.yellow)
+                            Text(mode.name)
                         }
                     }
                 }
-                .scrollContentBackground(.hidden)
-                .overlay {
-                    if store.loading && store.modes.isEmpty {
-                        ProgressView()
-                    }
+            }
+            .scrollContentBackground(.hidden)
+            .background(background.ignoresSafeArea())
+            .overlay {
+                if store.loading && store.modes.isEmpty {
+                    ProgressView()
                 }
             }
             .navigationTitle("Modes")

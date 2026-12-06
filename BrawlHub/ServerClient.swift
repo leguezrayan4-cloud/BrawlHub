@@ -53,6 +53,7 @@ struct ServerClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = 90
+        req.setValue("true", forHTTPHeaderField: "ngrok-skip-browser-warning")
         return req
     }
 

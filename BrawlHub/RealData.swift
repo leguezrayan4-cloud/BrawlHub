@@ -29,26 +29,48 @@ struct ServerUpdate: Decodable, Identifiable {
     var id: String { version }
 }
 
-// Appels vers le serveur
+enum RealDataError: LocalizedError {
+    case message(String)
 
+    var errorDescription: String? {
+        switch self {
+        case .message(let text):
+            return text
+        }
+    }
+}
+
+// Appels vers le serveur, avec des messages d'erreur précis
 enum RealDataAPI {
     static func fetch<T: Decodable>(_ path: String, type: T.Type) async throws -> T {
         guard let url = URL(string: AppConfig.serverURL + path) else {
-            throw ServerError.notConfigured
+            throw RealDataError.message("Adresse du serveur invalide : \(AppConfig.serverURL)")
         }
         var req = URLRequest(url: url)
         req.timeoutInterval = 20
+        // Évite la page d'avertissement de ngrok
+        req.setValue("true", forHTTPHeaderField: "ngrok-skip-browser-warning")
+
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await URLSession.shared.data(for: req)
         } catch {
-            throw ServerError.unreachable
+            throw RealDataError.message("Pas de réponse du serveur (\(error.localizedDescription))")
         }
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw ServerError.unreachable
+
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let detail = json?["detail"] as? String
+            throw RealDataError.message(detail ?? "Le serveur a répondu \(status) sur \(path)")
         }
-        return try JSONDecoder().decode(T.self, from: data)
+
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw RealDataError.message("Réponse inattendue sur \(path) : \(error.localizedDescription)")
+        }
     }
 }
 
@@ -61,7 +83,6 @@ final class ModesStore: ObservableObject {
     @Published var loading = false
     @Published var error: String?
 
-    // Cartes regroupées par nom de mode
     func maps(for mode: ServerMode) -> [ServerMap] {
         maps.filter { $0.gameMode == mode.name }
     }
@@ -73,7 +94,7 @@ final class ModesStore: ObservableObject {
             modes = try await RealDataAPI.fetch("/modes", type: ListResponse<ServerMode>.self).list
             maps = try await RealDataAPI.fetch("/maps", type: ListResponse<ServerMap>.self).list
         } catch {
-            self.error = "Impossible de charger les modes. Le serveur est-il allumé ?"
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
         loading = false
     }
@@ -91,7 +112,7 @@ final class UpdatesStore: ObservableObject {
         do {
             updates = try await RealDataAPI.fetch("/updates", type: ListResponse<ServerUpdate>.self).list
         } catch {
-            self.error = "Impossible de charger les mises à jour. Le serveur est-il allumé ?"
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
         loading = false
     }

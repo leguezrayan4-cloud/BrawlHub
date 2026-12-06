@@ -4,6 +4,8 @@ struct UpdatesView: View {
     @StateObject private var store = UpdatesStore()
     @State private var search = ""
 
+    private let background = Color(red: 0.07, green: 0.07, blue: 0.12)
+
     var filtered: [ServerUpdate] {
         search.isEmpty ? store.updates
             : store.updates.filter {
@@ -14,47 +16,44 @@ struct UpdatesView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(red: 0.07, green: 0.07, blue: 0.12).ignoresSafeArea()
-                List {
-                    if let error = store.error {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
-                    ForEach(filtered) { update in
-                        NavigationLink(destination: UpdateDetailView(update: update)) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(update.title)
-                                        .font(.headline)
-                                    Spacer()
-                                    Text("v\(update.version)")
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(Color.yellow.opacity(0.2))
-                                        .foregroundStyle(.yellow)
-                                        .clipShape(Capsule())
-                                }
-                                Text(update.date)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(update.summary)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
+            List {
+                if let error = store.error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+                ForEach(filtered) { update in
+                    NavigationLink(destination: UpdateDetailView(update: update)) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(update.title)
+                                    .font(.headline)
+                                Spacer()
+                                Text("v\(update.version)")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.yellow.opacity(0.2))
+                                    .foregroundStyle(.yellow)
+                                    .clipShape(Capsule())
                             }
-                            .padding(.vertical, 4)
+                            Text(update.date)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(update.summary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
                         }
-                        .hapticTap()
+                        .padding(.vertical, 4)
                     }
                 }
-                .scrollContentBackground(.hidden)
-                .overlay {
-                    if store.loading && store.updates.isEmpty {
-                        ProgressView()
-                    }
+            }
+            .scrollContentBackground(.hidden)
+            .background(background.ignoresSafeArea())
+            .overlay {
+                if store.loading && store.updates.isEmpty {
+                    ProgressView()
                 }
             }
             .navigationTitle("Mises à jour")
