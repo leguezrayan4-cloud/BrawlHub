@@ -97,7 +97,9 @@ struct BrawlerListView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                background.ignoresSafeArea()
+                Group {
                 if store.loading && store.brawlers.isEmpty {
                     ProgressView().tint(.yellow)
                 } else if let error = store.error, store.brawlers.isEmpty {
@@ -121,8 +123,8 @@ struct BrawlerListView: View {
                         }
                     }
                 }
+                }
             }
-            .background(background.ignoresSafeArea())
             .navigationTitle("Brawlers")
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Chercher un brawler, gadget, star power…")
